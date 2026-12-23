@@ -194,7 +194,7 @@ async def test_user_flow_selected(hass: HomeAssistant, ssdp_scanner_mock: Mock) 
     assert result["step_id"] == "user"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={CONF_HOST: MOCK_DEVICE_NAME}
+        result["flow_id"], user_input={CONF_HOST: MOCK_DEVICE_UDN}
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -207,6 +207,46 @@ async def test_user_flow_selected(hass: HomeAssistant, ssdp_scanner_mock: Mock) 
     }
     assert result["result"].unique_id == MOCK_DEVICE_UDN
     assert result["options"] == {}
+
+
+@pytest.mark.parametrize("selected", [0, 1])
+async def test_user_flow_same_name(
+    hass: HomeAssistant, ssdp_scanner_mock: Mock, selected: int
+) -> None:
+    """Test that renderers sharing a friendly name can each be selected."""
+    second = dataclasses.replace(
+        MOCK_DISCOVERY,
+        ssdp_udn=CHANGED_DEVICE_UDN,
+        ssdp_usn="second_usn",
+        ssdp_location=CHANGED_DEVICE_LOCATION,
+    )
+    discoveries = [MOCK_DISCOVERY, second]
+    ssdp_scanner_mock.async_get_discovery_info_by_st.side_effect = [
+        discoveries,
+        [],
+        [],
+    ]
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["data_schema"]({CONF_HOST: MOCK_DEVICE_UDN}) == {
+        CONF_HOST: MOCK_DEVICE_UDN
+    }
+    assert result["data_schema"]({CONF_HOST: CHANGED_DEVICE_UDN}) == {
+        CONF_HOST: CHANGED_DEVICE_UDN
+    }
+
+    discovery = discoveries[selected]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input={CONF_HOST: discovery.ssdp_udn}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_URL] == discovery.ssdp_location
+    assert result["data"][CONF_DEVICE_ID] == discovery.ssdp_udn
+    assert result["result"].unique_id == discovery.ssdp_udn
 
 
 async def test_user_flow_uncontactable(

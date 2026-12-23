@@ -5,7 +5,7 @@ from functools import partial
 from ipaddress import IPv6Address, ip_address
 import logging
 from pprint import pformat
-from typing import TYPE_CHECKING, Any, cast, override
+from typing import TYPE_CHECKING, Any, override
 from urllib.parse import urlparse
 
 from async_upnp_client.client import UpnpError
@@ -93,11 +93,11 @@ class DlnaDmrFlowHandler(ConfigFlow, domain=DOMAIN):
         LOGGER.debug("async_step_user: user_input: %s", user_input)
 
         if user_input is not None:
-            if not (host := user_input.get(CONF_HOST)):
+            if not (udn := user_input.get(CONF_HOST)):
                 # No device chosen, user might want to directly enter a URL
                 return await self.async_step_manual()
             # User has chosen a device, ask for confirmation
-            discovery = self._discoveries[host]
+            discovery = self._discoveries[udn]
             await self._async_set_info_from_discovery(discovery)
             return self._create_entry()
 
@@ -105,14 +105,17 @@ class DlnaDmrFlowHandler(ConfigFlow, domain=DOMAIN):
             # Nothing found, maybe the user knows a URL to try
             return await self.async_step_manual()
 
-        self._discoveries = {
-            discovery.upnp.get(ATTR_UPNP_FRIENDLY_NAME)
-            or cast(str, urlparse(discovery.ssdp_location).hostname): discovery
-            for discovery in discoveries
-        }
+        self._discoveries = {discovery.ssdp_udn: discovery for discovery in discoveries}
 
+        discovery_choices = {
+            udn: (
+                f"{discovery.upnp.get(ATTR_UPNP_FRIENDLY_NAME) or urlparse(discovery.ssdp_location).hostname}"
+                f" ({discovery.ssdp_location})"
+            )
+            for udn, discovery in self._discoveries.items()
+        }
         data_schema = probatio.Schema(
-            {probatio.Optional(CONF_HOST): probatio.In(self._discoveries.keys())}
+            {probatio.Optional(CONF_HOST): probatio.In(discovery_choices)}
         )
         return self.async_show_form(step_id="user", data_schema=data_schema)
 

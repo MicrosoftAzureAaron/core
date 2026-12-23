@@ -213,10 +213,12 @@ async def test_search_media_not_ready(
     "exception",
     [RadioBrowserConnectionError, RadioBrowserError],
 )
+@pytest.mark.parametrize("method", ["station", "station_click"])
 async def test_resolve_media_exceptions(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
-    exception: Exception,
+    exception: type[RadioBrowserError],
+    method: str,
 ) -> None:
     """Test resolving media exceptions."""
 
@@ -231,12 +233,19 @@ async def test_resolve_media_exceptions(
 
         assert mock_config_entry.state is ConfigEntryState.LOADED
 
-        mock_browser.return_value.station.side_effect = exception
+        mock_browser.return_value.station.return_value = SimpleNamespace(
+            uuid="123456",
+            codec="MP3",
+            url="https://example.com/listen.pls",
+            url_resolved="https://example.com/stream.mp3",
+        )
+        getattr(mock_browser.return_value, method).side_effect = exception
         with pytest.raises(media_source.Unresolvable) as exc_info:
             await media_source.async_resolve_media(
                 hass, f"{media_source.URI_SCHEME}{DOMAIN}/123456", None
             )
         assert exc_info.value.translation_key == "radio_browser_error"
+        assert isinstance(exc_info.value.__cause__, exception)
 
 
 async def test_resolve_media_not_ready(

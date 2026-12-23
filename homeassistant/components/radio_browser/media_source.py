@@ -90,7 +90,13 @@ class RadioMediaSource(MediaSource):
             )
 
         # Register "click" with Radio Browser
-        await radios.station_click(uuid=station.uuid)
+        try:
+            await radios.station_click(uuid=station.uuid)
+        except RadioBrowserError as e:
+            raise Unresolvable(
+                translation_domain=DOMAIN,
+                translation_key="radio_browser_error",
+            ) from e
 
         return PlayMedia(station.url_resolved, mime_type)
 

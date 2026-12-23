@@ -97,7 +97,7 @@ async def test_user_flow(hass: HomeAssistant, ssdp_scanner_mock: Mock) -> None:
     assert result["step_id"] == "user"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={CONF_HOST: MOCK_DEVICE_HOST}
+        result["flow_id"], user_input={CONF_HOST: MOCK_DEVICE_USN}
     )
     await hass.async_block_till_done()
 
@@ -110,6 +110,49 @@ async def test_user_flow(hass: HomeAssistant, ssdp_scanner_mock: Mock) -> None:
     }
     assert result["options"] == {}
     assert result["result"].unique_id == MOCK_DEVICE_USN
+
+
+@pytest.mark.parametrize("selected", [0, 1])
+async def test_user_flow_same_host(
+    hass: HomeAssistant, ssdp_scanner_mock: Mock, selected: int
+) -> None:
+    """Test that servers sharing a hostname can each be selected."""
+    second_udn = "uuid:second-server"
+    second = dataclasses.replace(
+        MOCK_DISCOVERY,
+        ssdp_udn=second_udn,
+        ssdp_usn=f"{second_udn}::{MOCK_DEVICE_TYPE}",
+        ssdp_location=f"http://{MOCK_DEVICE_HOST}:8201/dms_description.xml",
+    )
+    discoveries = [MOCK_DISCOVERY, second]
+    ssdp_scanner_mock.async_get_discovery_info_by_st.side_effect = [
+        discoveries,
+        [],
+        [],
+        [],
+    ]
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["data_schema"]({CONF_HOST: MOCK_DEVICE_USN}) == {
+        CONF_HOST: MOCK_DEVICE_USN
+    }
+    assert result["data_schema"]({CONF_HOST: second.ssdp_usn}) == {
+        CONF_HOST: second.ssdp_usn
+    }
+
+    discovery = discoveries[selected]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input={CONF_HOST: discovery.ssdp_usn}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_URL] == discovery.ssdp_location
+    assert result["data"][CONF_DEVICE_ID] == discovery.ssdp_usn
+    assert result["result"].unique_id == discovery.ssdp_usn
 
 
 async def test_user_flow_no_devices(

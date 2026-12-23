@@ -124,7 +124,7 @@ class MqttDateEntity(MqttEntity, DateEntity):
             return
         try:
             value = parse(payload)
-        except ParserError:
+        except ParserError, OverflowError:
             _LOGGER.warning(
                 "Invalid received date expression on topic %s for entity %s, got %s",
                 msg.topic,

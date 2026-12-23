@@ -74,10 +74,15 @@ async def async_set_value(
         }
     ],
 )
+@pytest.mark.parametrize(
+    "invalid_payload",
+    ["No valid date", "10000-01-01", "999999999999999999999-01-01"],
+)
 async def test_controlling_state_via_topic(
     hass: HomeAssistant,
     mqtt_mock_entry: MqttMockHAClientGenerator,
     caplog: pytest.LogCaptureFixture,
+    invalid_payload: str,
 ) -> None:
     """Test the controlling state via topic."""
     await mqtt_mock_entry()
@@ -107,9 +112,14 @@ async def test_controlling_state_via_topic(
     assert state.state == STATE_UNKNOWN
 
     # Invalid value should show warning
+    async_fire_mqtt_message(hass, "state-topic", "2025-12-02")
     caplog.clear()
-    async_fire_mqtt_message(hass, "state-topic", "No valid date")
+    async_fire_mqtt_message(hass, "state-topic", invalid_payload)
     assert "Invalid received date expression" in caplog.text
+    assert hass.states.get("date.test").state == "2025-12-02"
+
+    async_fire_mqtt_message(hass, "state-topic", "2025-12-03")
+    assert hass.states.get("date.test").state == "2025-12-03"
 
 
 @pytest.mark.parametrize(

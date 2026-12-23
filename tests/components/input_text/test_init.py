@@ -5,6 +5,7 @@ from types import ModuleType
 from typing import Any
 from unittest.mock import patch
 
+import probatio
 import pytest
 from pytest_homeassistant.common import (
     MockUser,
@@ -99,6 +100,15 @@ async def test_config(hass: HomeAssistant, invalid_config) -> None:
     """Test config."""
 
     assert not await async_setup_component(hass, DOMAIN, {DOMAIN: invalid_config})
+
+
+def test_invalid_bounds_message() -> None:
+    """Test that the validation error identifies the configured bounds."""
+    with pytest.raises(
+        probatio.Invalid,
+        match=r"Max len \(5\) is less than min len \(10\)",
+    ):
+        input_text._cv_input_text({"min": 10, "max": 5})
 
 
 async def test_set_value(hass: HomeAssistant) -> None:

@@ -89,9 +89,7 @@ def _cv_input_text(config: dict[str, Any]) -> dict[str, Any]:
     minimum: int = config[CONF_MIN]
     maximum: int = config[CONF_MAX]
     if minimum > maximum:
-        raise probatio.Invalid(
-            f"Max len ({minimum}) is not greater than min len ({maximum})"
-        )
+        raise probatio.Invalid(f"Max len ({maximum}) is less than min len ({minimum})")
     state: str | None = config.get(CONF_INITIAL)
     if state is not None and (len(state) < minimum or len(state) > maximum):
         raise probatio.Invalid(

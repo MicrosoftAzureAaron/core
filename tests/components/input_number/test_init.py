@@ -139,6 +139,15 @@ async def test_config(hass: HomeAssistant, invalid_config) -> None:
     assert not await async_setup_component(hass, DOMAIN, {DOMAIN: invalid_config})
 
 
+def test_invalid_bounds_message() -> None:
+    """Test that the validation error identifies the configured bounds."""
+    with pytest.raises(
+        probatio.Invalid,
+        match=r"Maximum \(5\) is not greater than minimum \(10\)",
+    ):
+        input_number._cv_input_number({"min": 10, "max": 5})
+
+
 async def test_set_value(hass: HomeAssistant, caplog: pytest.LogCaptureFixture) -> None:
     """Test set_value method."""
     assert await async_setup_component(

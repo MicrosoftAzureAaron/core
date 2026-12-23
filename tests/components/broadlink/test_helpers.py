@@ -50,6 +50,12 @@ async def test_invalid_mac_address(hass: HomeAssistant) -> None:
         "a1-b2-c3-d4-e5-fg",
         "a1b.2c3d4.e5fg",
         "a1b-2-c3-d4-e5-fg",
+        "a1/b2/c3/d4/e5/f6",
+        "a1 b2 c3 d4 e5 f6",
+        "a1:b2-c3:d4:e5:f6",
+        "a1b2/c3d4/e5f6",
+        "a1b2.c3d4-e5f6",
+        "a1b2c3d4e5  ",
     ]
     for mac in invalid:
         with pytest.raises((ValueError, probatio.Invalid)):

@@ -1,0 +1,83 @@
+name: Core beta regression tests
+
+on:
+  push:
+    branches:
+      - beta/core-candidate-fixes-20261223
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    if: github.repository == 'MicrosoftAzureAaron/core'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact fork commit
+        env:
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          git init .
+          git remote add origin "$SOURCE_URL"
+          git fetch --depth=1 origin "$SOURCE_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Install uv and Python
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.13.14/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/uv" venv --python 3.14.10
+      - name: Install project test tools and selected integration dependencies
+        run: |
+          uv pip install -e . -e 'packages/pytest-homeassistant[bluetooth,infrared,radio-frequency]' -r requirements_test.txt
+          .venv/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          import subprocess
+
+          pending = [
+              "broadlink", "dlna_dmr", "dlna_dms", "mqtt", "radio_browser",
+              "frontend", "recorder",
+          ]
+          seen = set()
+          requirements = set()
+          while pending:
+              domain = pending.pop()
+              if domain in seen:
+                  continue
+              seen.add(domain)
+              manifest = json.loads(
+                  (Path("homeassistant/components") / domain / "manifest.json").read_text()
+              )
+              requirements.update(manifest.get("requirements", []))
+              pending.extend(manifest.get("dependencies", []))
+          subprocess.run(
+              ["uv", "pip", "install", "-c", "homeassistant/package_constraints.txt", *sorted(requirements)],
+              check=True,
+          )
+          PY
+      - name: Compile English translations
+        run: uv run --no-sync python -m script.translations develop --all
+      - name: Run existing targeted test suites
+        run: |
+          uv run --no-sync pytest -q --no-cov -p no:sugar \
+            tests/components/input_number tests/components/input_text \
+            tests/components/mqtt/test_date.py tests/components/radio_browser \
+            tests/components/dlna_dms tests/components/dlna_dmr \
+            tests/components/broadlink
+      - name: Lint changed Python files
+        if: success() || failure()
+        run: |
+          uv run --no-sync ruff check \
+            homeassistant/components/{input_number,input_text}/__init__.py \
+            homeassistant/components/mqtt/date.py \
+            homeassistant/components/radio_browser/media_source.py \
+            homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
+            homeassistant/components/broadlink/helpers.py \
+            tests/components/{input_number,input_text}/test_init.py \
+            tests/components/mqtt/test_date.py \
+            tests/components/radio_browser/test_media_source.py \
+            tests/components/{dlna_dms,dlna_dmr}/test_config_flow.py \
+            tests/components/broadlink/test_helpers.py

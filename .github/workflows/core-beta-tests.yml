@@ -81,3 +81,35 @@ jobs:
             tests/components/radio_browser/test_media_source.py \
             tests/components/{dlna_dms,dlna_dmr}/test_config_flow.py \
             tests/components/broadlink/test_helpers.py
+      - name: Verify regressions fail against the unchanged upstream source
+        run: |
+          git fetch --depth=1 origin 21d22a63d3193b03a325297a79d5786f585c84c2
+          git restore --source=FETCH_HEAD -- \
+            homeassistant/components/{input_number,input_text}/__init__.py \
+            homeassistant/components/mqtt/date.py \
+            homeassistant/components/radio_browser/media_source.py \
+            homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
+            homeassistant/components/broadlink/helpers.py
+          set +e
+          uv run --no-sync pytest -q --no-cov -p no:sugar --junitxml=baseline-regressions.xml \
+            tests/components/input_number/test_init.py::test_invalid_bounds_message \
+            tests/components/input_text/test_init.py::test_invalid_bounds_message \
+            tests/components/mqtt/test_date.py::test_controlling_state_via_topic \
+            tests/components/radio_browser/test_media_source.py::test_resolve_media_exceptions \
+            tests/components/dlna_dms/test_config_flow.py::test_user_flow_same_host \
+            tests/components/dlna_dmr/test_config_flow.py::test_user_flow_same_name \
+            tests/components/broadlink/test_helpers.py::test_invalid_mac_address
+          status=$?
+          set -e
+          test "$status" -eq 1
+          .venv/bin/python - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          suites = ET.parse("baseline-regressions.xml").getroot()
+          totals = {
+              key: sum(int(suite.attrib.get(key, 0)) for suite in suites)
+              for key in ("tests", "failures", "errors")
+          }
+          print(f"Expected upstream baseline regression totals: {totals}")
+          assert totals == {"tests": 14, "failures": 10, "errors": 0}
+          PY

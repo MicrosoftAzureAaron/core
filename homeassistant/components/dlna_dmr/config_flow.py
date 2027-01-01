@@ -5,7 +5,7 @@ from functools import partial
 from ipaddress import IPv6Address, ip_address
 import logging
 from pprint import pformat
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, cast, override
 from urllib.parse import urlparse
 
 from async_upnp_client.client import UpnpError
@@ -105,15 +105,17 @@ class DlnaDmrFlowHandler(ConfigFlow, domain=DOMAIN):
             # Nothing found, maybe the user knows a URL to try
             return await self.async_step_manual()
 
-        self._discoveries = {discovery.ssdp_udn: discovery for discovery in discoveries}
-
-        discovery_choices = {
-            udn: (
-                f"{discovery.upnp.get(ATTR_UPNP_FRIENDLY_NAME) or urlparse(discovery.ssdp_location).hostname}"
-                f" ({discovery.ssdp_location})"
-            )
-            for udn, discovery in self._discoveries.items()
+        # Key by UDN so renderers sharing a friendly name stay separately selectable.
+        self._discoveries = {
+            cast(str, discovery.ssdp_udn): discovery for discovery in discoveries
         }
+
+        discovery_choices = {}
+        for udn, discovery in self._discoveries.items():
+            name = discovery.upnp.get(ATTR_UPNP_FRIENDLY_NAME) or cast(
+                str, urlparse(discovery.ssdp_location).hostname
+            )
+            discovery_choices[udn] = f"{name} ({discovery.ssdp_location})"
         data_schema = probatio.Schema(
             {probatio.Optional(CONF_HOST): probatio.In(discovery_choices)}
         )

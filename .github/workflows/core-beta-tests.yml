@@ -142,5 +142,5 @@ jobs:
               for key in ("tests", "failures", "errors")
           }
           print(f"Expected upstream baseline regression totals: {totals}")
-          assert totals == {"tests": 15, "failures": 13, "errors": 0}
+          assert totals == {"tests": 18, "failures": 13, "errors": 0}
           PY

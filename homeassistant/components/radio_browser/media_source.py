@@ -89,8 +89,7 @@ class RadioMediaSource(MediaSource):
                 translation_key="unknown_stream_type",
             )
 
-        # Register "click" with Radio Browser. It only feeds station popularity,
-        # so a failure must not block playback of the already resolved stream.
+        # Register "click" with Radio Browser; popularity only, so never block playback
         try:
             await radios.station_click(uuid=station.uuid)
         except RadioBrowserError as err:

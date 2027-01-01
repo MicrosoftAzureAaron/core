@@ -64,7 +64,7 @@ jobs:
         run: |
           uv run --no-sync pytest -q --no-cov -p no:sugar \
             tests/components/input_number tests/components/input_text \
-            tests/components/mqtt/test_date.py tests/components/radio_browser \
+            tests/components/mqtt/test_{date,datetime,time}.py tests/components/radio_browser \
             tests/components/dlna_dms tests/components/dlna_dmr \
             tests/components/broadlink
       - name: Lint changed Python files
@@ -72,12 +72,12 @@ jobs:
         run: |
           uv run --no-sync ruff check \
             homeassistant/components/{input_number,input_text}/__init__.py \
-            homeassistant/components/mqtt/date.py \
+            homeassistant/components/mqtt/{date,datetime,time}.py \
             homeassistant/components/radio_browser/media_source.py \
             homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
             homeassistant/components/broadlink/helpers.py \
             tests/components/{input_number,input_text}/test_init.py \
-            tests/components/mqtt/test_date.py \
+            tests/components/mqtt/test_{date,datetime,time}.py \
             tests/components/radio_browser/test_media_source.py \
             tests/components/{dlna_dms,dlna_dmr}/test_config_flow.py \
             tests/components/broadlink/test_helpers.py
@@ -86,26 +86,27 @@ jobs:
         run: |
           uv run --no-sync ruff format --check \
             homeassistant/components/{input_number,input_text}/__init__.py \
-            homeassistant/components/mqtt/date.py \
+            homeassistant/components/mqtt/{date,datetime,time}.py \
             homeassistant/components/radio_browser/media_source.py \
             homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
             homeassistant/components/broadlink/helpers.py \
             tests/components/{input_number,input_text}/test_init.py \
-            tests/components/mqtt/test_date.py \
+            tests/components/mqtt/test_{date,datetime,time}.py \
             tests/components/radio_browser/test_media_source.py \
             tests/components/{dlna_dms,dlna_dmr}/test_config_flow.py \
             tests/components/broadlink/test_helpers.py
       - name: Type check changed integrations
         if: success() || failure()
+        # Silent imports: unrelated integrations lack their libraries in this job.
         run: |
-          uv run --no-sync mypy \
+          uv run --no-sync mypy --follow-imports=silent \
             homeassistant/components/{input_number,input_text,mqtt,radio_browser,dlna_dms,dlna_dmr,broadlink}
       - name: Pylint changed Python files
         if: success() || failure()
         run: |
           uv run --no-sync pylint \
             homeassistant/components/{input_number,input_text}/__init__.py \
-            homeassistant/components/mqtt/date.py \
+            homeassistant/components/mqtt/{date,datetime,time}.py \
             homeassistant/components/radio_browser/media_source.py \
             homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
             homeassistant/components/broadlink/helpers.py
@@ -114,7 +115,7 @@ jobs:
           git fetch --depth=1 origin 21d22a63d3193b03a325297a79d5786f585c84c2
           git restore --source=FETCH_HEAD -- \
             homeassistant/components/{input_number,input_text}/__init__.py \
-            homeassistant/components/mqtt/date.py \
+            homeassistant/components/mqtt/{date,datetime,time}.py \
             homeassistant/components/radio_browser/media_source.py \
             homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
             homeassistant/components/broadlink/helpers.py
@@ -123,7 +124,9 @@ jobs:
             tests/components/input_number/test_init.py::test_invalid_bounds_message \
             tests/components/input_text/test_init.py::test_invalid_bounds_message \
             tests/components/mqtt/test_date.py::test_controlling_state_via_topic \
-            tests/components/radio_browser/test_media_source.py::test_resolve_media_exceptions \
+            tests/components/mqtt/test_datetime.py::test_controlling_state_via_topic \
+            tests/components/mqtt/test_time.py::test_controlling_state_via_topic \
+            tests/components/radio_browser/test_media_source.py::test_resolve_media_click_failure \
             tests/components/dlna_dms/test_config_flow.py::test_user_flow_same_host \
             tests/components/dlna_dmr/test_config_flow.py::test_user_flow_same_name \
             tests/components/broadlink/test_helpers.py::test_invalid_mac_address
@@ -139,5 +142,5 @@ jobs:
               for key in ("tests", "failures", "errors")
           }
           print(f"Expected upstream baseline regression totals: {totals}")
-          assert totals == {"tests": 14, "failures": 10, "errors": 0}
+          assert totals == {"tests": 15, "failures": 13, "errors": 0}
           PY

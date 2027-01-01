@@ -2,7 +2,7 @@
 
 import logging
 from pprint import pformat
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, cast, override
 from urllib.parse import urlparse
 
 from async_upnp_client.profiles.dlna import DmsDevice
@@ -48,9 +48,9 @@ class DlnaDmsFlowHandler(ConfigFlow, domain=DOMAIN):
         """Handle a flow initialized by the user by listing unconfigured devices."""
         LOGGER.debug("async_step_user: user_input: %s", user_input)
 
-        if user_input is not None and (usn := user_input.get(CONF_HOST)):
+        if user_input is not None and (udn := user_input.get(CONF_HOST)):
             # User has chosen a device
-            discovery = self._discoveries[usn]
+            discovery = self._discoveries[udn]
             await self._async_parse_discovery(discovery, raise_on_progress=False)
             return self._create_entry()
 
@@ -58,14 +58,17 @@ class DlnaDmsFlowHandler(ConfigFlow, domain=DOMAIN):
             # Nothing found, abort configuration
             return self.async_abort(reason="no_devices_found")
 
-        self._discoveries = {discovery.ssdp_usn: discovery for discovery in discoveries}
+        # Key by UDN: one choice per server, even when several share a host.
+        self._discoveries = {
+            cast(str, discovery.ssdp_udn): discovery for discovery in discoveries
+        }
 
         discovery_choices = {
-            usn: (
+            udn: (
                 f"{discovery.upnp.get(ATTR_UPNP_FRIENDLY_NAME)}"
                 f" ({discovery.ssdp_location})"
             )
-            for usn, discovery in self._discoveries.items()
+            for udn, discovery in self._discoveries.items()
         }
         data_schema = probatio.Schema(
             {probatio.Optional(CONF_HOST): probatio.In(discovery_choices)}

@@ -32,10 +32,12 @@ def data_packet(value: Any) -> bytes:
 def mac_address(mac: Any) -> bytes:
     """Validate and convert a MAC address to bytes."""
     mac = cv.string(mac)
+    # Strip only consistent separators; anything else fails the check below.
     if len(mac) == 17 and mac[2::3] in (":::::", "-----"):
         mac = "".join(mac[i : i + 2] for i in range(0, 17, 3))
     elif len(mac) == 14 and mac[4::5] in ("..", "--"):
         mac = "".join(mac[i : i + 4] for i in range(0, 14, 5))
+    # bytes.fromhex() skips whitespace, so require exactly 12 hex digits.
     if not re.fullmatch(r"[0-9a-fA-F]{12}", mac):
         raise ValueError("Invalid MAC address")
     return bytes.fromhex(mac)

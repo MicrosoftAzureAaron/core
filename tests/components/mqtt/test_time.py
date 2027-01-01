@@ -74,10 +74,14 @@ async def async_set_value(
         }
     ],
 )
+@pytest.mark.parametrize(
+    "invalid_payload", ["No valid time", "999999999999999999999:00"]
+)
 async def test_controlling_state_via_topic(
     hass: HomeAssistant,
     mqtt_mock_entry: MqttMockHAClientGenerator,
     caplog: pytest.LogCaptureFixture,
+    invalid_payload: str,
 ) -> None:
     """Test the controlling state via topic."""
     await mqtt_mock_entry()
@@ -108,11 +112,10 @@ async def test_controlling_state_via_topic(
 
     # Invalid values should show a warning and keep the previous state
     async_fire_mqtt_message(hass, "state-topic", "10:34")
-    for invalid_payload in ("No valid time", "999999999999999999999:00"):
-        caplog.clear()
-        async_fire_mqtt_message(hass, "state-topic", invalid_payload)
-        assert "Invalid received time expression" in caplog.text
-        assert hass.states.get("time.test").state == "10:34:00"
+    caplog.clear()
+    async_fire_mqtt_message(hass, "state-topic", invalid_payload)
+    assert "Invalid received time expression" in caplog.text
+    assert hass.states.get("time.test").state == "10:34:00"
 
 
 @pytest.mark.parametrize(

@@ -102,11 +102,15 @@ async def async_set_value(
     ],
     ids=["update_with_tz", "tz_offset_7200"],
 )
+@pytest.mark.parametrize(
+    "invalid_payload", ["No valid date/time", "999999999999999999999-01-01 00:00"]
+)
 async def test_controlling_state_via_topic(
     hass: HomeAssistant,
     mqtt_mock_entry: MqttMockHAClientGenerator,
     caplog: pytest.LogCaptureFixture,
     update_state: tuple[tuple[str, str],],
+    invalid_payload: str,
 ) -> None:
     """Test the controlling state via topic."""
     await mqtt_mock_entry()
@@ -136,11 +140,10 @@ async def test_controlling_state_via_topic(
     # parameter set's own payload: a configured time zone rejects offsets.
     valid_payload, valid_state = update_state[0]
     async_fire_mqtt_message(hass, "state-topic", valid_payload)
-    for invalid_payload in ("No valid date/time", "999999999999999999999-01-01 00:00"):
-        caplog.clear()
-        async_fire_mqtt_message(hass, "state-topic", invalid_payload)
-        assert "Invalid received date/time expression" in caplog.text
-        assert hass.states.get("datetime.test").state == valid_state
+    caplog.clear()
+    async_fire_mqtt_message(hass, "state-topic", invalid_payload)
+    assert "Invalid received date/time expression" in caplog.text
+    assert hass.states.get("datetime.test").state == valid_state
 
 
 @freeze_time("2026-04-01T10:00:00+00:00")

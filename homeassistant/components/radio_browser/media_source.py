@@ -24,7 +24,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.util.location import vincenty
 
 from . import RadioBrowserConfigEntry
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 
 CODEC_TO_MIMETYPE = {
     "MP3": "audio/mpeg",
@@ -89,14 +89,12 @@ class RadioMediaSource(MediaSource):
                 translation_key="unknown_stream_type",
             )
 
-        # Register "click" with Radio Browser
+        # Register "click" with Radio Browser. It only feeds station popularity,
+        # so a failure must not block playback of the already resolved stream.
         try:
             await radios.station_click(uuid=station.uuid)
-        except RadioBrowserError as e:
-            raise Unresolvable(
-                translation_domain=DOMAIN,
-                translation_key="radio_browser_error",
-            ) from e
+        except RadioBrowserError as err:
+            LOGGER.debug("Failed to register station click: %s", err)
 
         return PlayMedia(station.url_resolved, mime_type)
 

@@ -132,10 +132,13 @@ async def test_controlling_state_via_topic(
     state = hass.states.get("datetime.test")
     assert state.state == STATE_UNKNOWN
 
-    # Invalid value should show warning
-    caplog.clear()
-    async_fire_mqtt_message(hass, "state-topic", "No valid date/time")
-    assert "Invalid received date/time expression" in caplog.text
+    # Invalid values should show a warning and keep the previous state
+    async_fire_mqtt_message(hass, "state-topic", "2025-12-02 03:12:10 +00:00")
+    for invalid_payload in ("No valid date/time", "999999999999999999999-01-01 00:00"):
+        caplog.clear()
+        async_fire_mqtt_message(hass, "state-topic", invalid_payload)
+        assert "Invalid received date/time expression" in caplog.text
+        assert hass.states.get("datetime.test").state == "2025-12-02T03:12:10+00:00"
 
 
 @freeze_time("2026-04-01T10:00:00+00:00")

@@ -146,7 +146,8 @@ class MqttDateTime(MqttEntity, DateTimeEntity):
             return
         try:
             value = parse(payload)
-        except ParserError:
+        # dateutil raises OverflowError for numbers too large to convert.
+        except ParserError, OverflowError:
             _LOGGER.warning(
                 "Invalid received date/time expression on topic"
                 " %s for entity %s, got %s",

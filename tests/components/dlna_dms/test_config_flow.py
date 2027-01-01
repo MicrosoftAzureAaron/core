@@ -97,7 +97,7 @@ async def test_user_flow(hass: HomeAssistant, ssdp_scanner_mock: Mock) -> None:
     assert result["step_id"] == "user"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={CONF_HOST: MOCK_DEVICE_USN}
+        result["flow_id"], user_input={CONF_HOST: MOCK_DEVICE_UDN}
     )
     await hass.async_block_till_done()
 
@@ -136,16 +136,14 @@ async def test_user_flow_same_host(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["data_schema"]({CONF_HOST: MOCK_DEVICE_USN}) == {
-        CONF_HOST: MOCK_DEVICE_USN
+    assert result["data_schema"]({CONF_HOST: MOCK_DEVICE_UDN}) == {
+        CONF_HOST: MOCK_DEVICE_UDN
     }
-    assert result["data_schema"]({CONF_HOST: second.ssdp_usn}) == {
-        CONF_HOST: second.ssdp_usn
-    }
+    assert result["data_schema"]({CONF_HOST: second_udn}) == {CONF_HOST: second_udn}
 
     discovery = discoveries[selected]
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={CONF_HOST: discovery.ssdp_usn}
+        result["flow_id"], user_input={CONF_HOST: discovery.ssdp_udn}
     )
     await hass.async_block_till_done()
 
@@ -153,6 +151,29 @@ async def test_user_flow_same_host(
     assert result["data"][CONF_URL] == discovery.ssdp_location
     assert result["data"][CONF_DEVICE_ID] == discovery.ssdp_usn
     assert result["result"].unique_id == discovery.ssdp_usn
+
+
+async def test_user_flow_multiple_versions(
+    hass: HomeAssistant, ssdp_scanner_mock: Mock
+) -> None:
+    """Test that a server advertising two device versions is offered once."""
+    newer = dataclasses.replace(
+        MOCK_DISCOVERY,
+        ssdp_usn=f"{MOCK_DEVICE_UDN}::urn:schemas-upnp-org:device:MediaServer:2",
+    )
+    ssdp_scanner_mock.async_get_discovery_info_by_st.side_effect = [
+        [MOCK_DISCOVERY],
+        [newer],
+        [],
+        [],
+    ]
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert list(result["data_schema"].schema[CONF_HOST].container) == [MOCK_DEVICE_UDN]
 
 
 async def test_user_flow_no_devices(

@@ -81,6 +81,34 @@ jobs:
             tests/components/radio_browser/test_media_source.py \
             tests/components/{dlna_dms,dlna_dmr}/test_config_flow.py \
             tests/components/broadlink/test_helpers.py
+      - name: Check formatting of changed Python files
+        if: success() || failure()
+        run: |
+          uv run --no-sync ruff format --check \
+            homeassistant/components/{input_number,input_text}/__init__.py \
+            homeassistant/components/mqtt/date.py \
+            homeassistant/components/radio_browser/media_source.py \
+            homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
+            homeassistant/components/broadlink/helpers.py \
+            tests/components/{input_number,input_text}/test_init.py \
+            tests/components/mqtt/test_date.py \
+            tests/components/radio_browser/test_media_source.py \
+            tests/components/{dlna_dms,dlna_dmr}/test_config_flow.py \
+            tests/components/broadlink/test_helpers.py
+      - name: Type check changed integrations
+        if: success() || failure()
+        run: |
+          uv run --no-sync mypy \
+            homeassistant/components/{input_number,input_text,mqtt,radio_browser,dlna_dms,dlna_dmr,broadlink}
+      - name: Pylint changed Python files
+        if: success() || failure()
+        run: |
+          uv run --no-sync pylint \
+            homeassistant/components/{input_number,input_text}/__init__.py \
+            homeassistant/components/mqtt/date.py \
+            homeassistant/components/radio_browser/media_source.py \
+            homeassistant/components/{dlna_dms,dlna_dmr}/config_flow.py \
+            homeassistant/components/broadlink/helpers.py
       - name: Verify regressions fail against the unchanged upstream source
         run: |
           git fetch --depth=1 origin 21d22a63d3193b03a325297a79d5786f585c84c2
